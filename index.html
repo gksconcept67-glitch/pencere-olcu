@@ -198,12 +198,14 @@ const cur=()=>DB.clients.find(c=>c.id===DB.cur);
 const colorOf=(c,k)=>c[k]==="Autre…"?(c[k+"O"]||"—"):(c[k]&&c[k]!==COLORS[0]?c[k]:"—");
 const cname=c=>c.name||"Sans nom";
 const dfr=c=>(c.date?new Date(c.date+"T12:00:00"):new Date()).toLocaleDateString("fr-FR");
-const ouvLabel=w=>(OUV.find(x=>x[0]===w.ouv)||["","?"])[1]+((w.ouv==="3v"||w.ouv==="2p")?" : "+(w.ouv==="2p"?[["pl","gauche"],["pr","droite"]]:[["pl","gauche"],["pc","central"],["pr","droite"]]).map(([k,n])=>((w[k]||"o")==="o"?"ouvrant":"fixe")+" "+n).join(" / ")+(w.cx?" (central "+w.cx+" mm)":""):"")+((w.ouv==="gauche"||w.ouv==="droite"||w.ouv==="2v"||w.ouv==="3v"||w.ouv==="2p")&&w.osc?" + oscillo-battant":"");
-const voletLabel=w=>w.volet?("oui, "+(CMD.find(c=>c[0]===w.cmd)||["","?"])[1].toLowerCase()+(w.cmd==="moto"?(w.fil==="filaire"?", filaire":w.fil==="sans"?", sans fil":""):"")):"non";
-const poiLabel=w=>w.poi==="dec"?("décalée "+(w.poiDir==="bas"?"vers le bas":w.poiDir==="haut"?"vers le haut":"")+(w.poiCm?" de "+w.poiCm+" cm":" (? cm)")):(w.poi==="std"?"standard":"?");
+const ouvLabel=w=>(OUV.find(x=>x[0]===w.ouv)||["","?"])[1]+((w.ouv==="3v"||w.ouv==="2p")?" : "+(w.ouv==="2p"?[["pl","gauche"],["pr","droite"]]:[["pl","gauche"],["pc","central"],["pr","droite"]]).map(([k,n])=>(w[k]==="o"?"ouvrant":w[k]==="f"?"fixe":"?")+" "+n).join(" / ")+(w.cx?" (central "+w.cx+" mm)":""):"")+((w.ouv==="gauche"||w.ouv==="droite"||w.ouv==="2v"||w.ouv==="3v"||w.ouv==="2p")?(w.osc?" + oscillo-battant":w.osc==null?" + oscillo-battant : ?":""):"");
+const voletLabel=w=>w.volet?("oui, "+(CMD.find(c=>c[0]===w.cmd)||["","?"])[1].toLowerCase()+(w.cmd==="moto"?(w.fil==="filaire"?", filaire":w.fil==="sans"?", sans fil":", filaire / sans fil : ?"):"")):w.volet==null?"?":"non";
+const vitLabel=w=>w.vit==="opaque"?"Opaque":w.vit==="normal"?"Normal":"?";
+const regLabel=w=>w.reglet==null?"?":w.reglet?"Oui":"Non";
+const poiLabel=w=>w.poi==="dec"?("décalée "+(w.poiDir==="bas"?"vers le bas":w.poiDir==="haut"?"vers le haut":"(haut / bas : ?)")+(w.poiCm?" de "+w.poiCm+" cm":" (? cm)")):(w.poi==="std"?"standard":"?");
 const vlead=(c,i)=>{let j=i;while(j>0&&c.w[j].vsh&&c.w[j-1].volet)j--;return j};
 const voletTxt=(c,w,i)=>{
-  if(!w.volet)return "non";
+  if(!w.volet)return voletLabel(w);
   const j=vlead(c,i),L=c.w[j];
   const grp=c.w.map((x,k)=>k).filter(k=>c.w[k].volet&&vlead(c,k)===j);
   if(grp.length<2)return voletLabel(w);
@@ -396,7 +398,7 @@ async function loadPhotos(c){
 }
 let cmdOpen=true;
 function cmdHead(c){return cmdOpen?"▲ Sipariş (commande)":"▼ Sipariş · "+cname(c)+" · "+["ci","ce","cv"].map(k=>colorOf(c,k)).join(" / ")}
-const pfLines=w=>w.typ!=="pf"?(w.fx&&w.ouv!=="fixe"?["Bas fixe : "+(w.fxT==="pvc"?"PVC plein":"vitré")+(w.fxH?" "+w.fxH+" mm":" (? mm)")]:[]):["Seuil "+(w.seuil==="pmr"?"PMR":"standard"),w.cle==="cle"?"Poignée avec clé":"Poignée simple",w.bas==="soub"?"Soubassement"+(w.basH?" "+w.basH+" mm":""):"Partie basse vitrée"].concat(w.secu?["Verre de sécurité"]:[]);
+const pfLines=w=>w.typ!=="pf"?(w.ouv==="fixe"||w.fx===false?[]:w.fx==null?["Bas fixe : ?"]:["Bas fixe : "+(w.fxT==="pvc"?"PVC plein":w.fxT==="vitre"?"vitré":"matériau ?")+(w.fxH?" "+w.fxH+" mm":" (? mm)")]):["Seuil "+(w.seuil==="pmr"?"PMR":w.seuil==="std"?"standard":": ?"),w.cle==="cle"?"Poignée avec clé":w.cle==="simple"?"Poignée simple":"Poignée simple / avec clé : ?",w.bas==="soub"?"Soubassement"+(w.basH?" "+w.basH+" mm":" (? mm)"):w.bas==="vitre"?"Partie basse vitrée":"Partie basse : ?"].concat(w.secu?["Verre de sécurité"]:w.secu==null?["Verre de sécurité : ?"]:[]);
 const defName=(w,i)=>(w.typ==="pf"?"Porte-fenêtre ":"Fenêtre ")+(i+1);
 const go=(v,id)=>{hideUndo();view=v;if(id!==undefined)DB.cur=id;if(v==="cmd"){const k=cur();cmdOpen=!(k&&k.name);if(k)k.w.forEach(x=>x.open=!k.name&&k.w.length===1)}msg="";render();window.scrollTo(0,0)};
 
@@ -594,7 +596,7 @@ function renderFiche(){
     ${c.num?`<b>N° de commande :</b> ${esc(c.num)}<br>`:""}<b>Date :</b> ${dfr(c)}<br>
     <b>Couleur intérieur :</b> ${esc(colorOf(c,"ci"))} &nbsp; <b>Couleur extérieur :</b> ${esc(colorOf(c,"ce"))}${hasV?` &nbsp; <b>Couleur volet :</b> ${esc(colorOf(c,"cv"))}`:""}</p>
     <table><thead><tr><th>N°</th><th>Repère</th><th>L × H (mm)</th><th>Ouverture</th><th>Vitrage</th><th>Réglet</th><th>Volet</th></tr></thead><tbody>
-    ${c.w.map((w,i)=>`<tr><td>${i+1}</td><td>${esc(w.rep||defName(w,i))}${w.rem?`<br><i>${esc(w.rem)}</i>`:""}</td><td>${esc(w.l||"?")} × ${esc(w.h||"?")}</td><td>${esc(ouvLabel(w))}${w.ouv!=="fixe"?`<br>Poignée : ${esc(poiLabel(w))}`:""}${pfLines(w).map(x=>"<br>"+esc(x)).join("")}</td><td>${w.vit==="opaque"?"Opaque":"Normal"}</td><td>${w.reglet?"Oui":"Non"}</td><td>${esc(voletTxt(c,w,i))}</td></tr>`).join("")}
+    ${c.w.map((w,i)=>`<tr><td>${i+1}</td><td>${esc(w.rep||defName(w,i))}${w.rem?`<br><i>${esc(w.rem)}</i>`:""}</td><td>${esc(w.l||"?")} × ${esc(w.h||"?")}</td><td>${esc(ouvLabel(w))}${w.ouv!=="fixe"?`<br>Poignée : ${esc(poiLabel(w))}`:""}${pfLines(w).map(x=>"<br>"+esc(x)).join("")}</td><td>${vitLabel(w)}</td><td>${regLabel(w)}</td><td>${esc(voletTxt(c,w,i))}</td></tr>`).join("")}
     </tbody></table><h4 style='margin:16px 0 6px'>Détail par fenêtre</h4>${c.w.map((w,i)=>winBlock(c,w,i)).join('')}${photoBlock(c)}<div class="noprint" style="margin-top:14px"><button class="btn alt" data-a="close" style="border:2px solid var(--acc);color:var(--acc);font-weight:700">✕ Fiche'i kapat (dosyaya dön)</button></div>
   </div>`;
 }
@@ -622,7 +624,7 @@ function ficheText(c){
   const L=["FICHE DE PRISE DE COTES","Client : "+cname(c),"Adresse du client : "+(c.cadr||"-"),"Adresse du chantier : "+(c.addr||"-"),"Adresse de livraison : "+(c.liv||"-"),"N° de commande : "+(c.num||"-"),"Date : "+dfr(c),"Couleur intérieur : "+colorOf(c,"ci"),"Couleur extérieur : "+colorOf(c,"ce")];
   if(c.w.some(w=>w.volet))L.push("Couleur volet : "+colorOf(c,"cv"));
   L.push("");
-  c.w.forEach((w,i)=>{L.push((i+1)+". "+(w.rep||defName(w,i))+" — L "+(w.l||"?")+" × H "+(w.h||"?")+" mm — "+ouvLabel(w)+(w.ouv!=="fixe"?" — Poignée : "+poiLabel(w):"")+pfLines(w).map(x=>" — "+x).join("")+" — Vitrage : "+(w.vit==="opaque"?"opaque":"normal")+" — Réglet : "+(w.reglet?"oui":"non")+" — Volet : "+voletTxt(c,w,i)+(w.rem?" — "+w.rem:""))});
+  c.w.forEach((w,i)=>{L.push((i+1)+". "+(w.rep||defName(w,i))+" — L "+(w.l||"?")+" × H "+(w.h||"?")+" mm — "+ouvLabel(w)+(w.ouv!=="fixe"?" — Poignée : "+poiLabel(w):"")+pfLines(w).map(x=>" — "+x).join("")+" — Vitrage : "+vitLabel(w).toLowerCase()+" — Réglet : "+regLabel(w).toLowerCase()+" — Volet : "+voletTxt(c,w,i)+(w.rem?" — "+w.rem:""))});
   return L.join("\n");
 }
 function svgDoc(W,H){
@@ -680,11 +682,11 @@ function mirrorW(w){
   return m;
 }
 function infoRows(c,w,i){
-  const r=[['Repère',w.rep||defName(w,i)],['Dimensions',(w.l||'?')+' × '+(w.h||'?')+' mm'],['Type',w.typ==='pf'?'Porte-fenêtre':'Fenêtre'],['Ouverture',ouvLabel(w)]];
+  const r=[['Repère',w.rep||defName(w,i)],['Dimensions',(w.l||'?')+' × '+(w.h||'?')+' mm'],['Type',w.typ==='pf'?'Porte-fenêtre':w.typ==='fen'?'Fenêtre':'?'],['Ouverture',ouvLabel(w)]];
   if(w.wl&&(w.ouv==='2v'||w.ouv==='2p'||w.ouv==='3v'))r.push(['Partie gauche',w.wl+' mm']);
   if(w.ouv!=='fixe')r.push(['Poignée',poiLabel(w)]);
   const pf=pfLines(w);if(pf.length)r.push(['Détails',pf.join(' ; ')]);
-  r.push(['Vitrage',w.vit==='opaque'?'Opaque':'Normal'],['Réglet',w.reglet?'Oui':'Non'],['Volet',voletTxt(c,w,i)]);
+  r.push(['Vitrage',vitLabel(w)],['Réglet',regLabel(w)],['Volet',voletTxt(c,w,i)]);
   r.push(['Couleur intérieur',colorOf(c,'ci')],['Couleur extérieur',colorOf(c,'ce')]);
   if(w.volet)r.push(['Couleur volet',colorOf(c,'cv')]);
   if(w.rem)r.push(['Remarque',w.rem]);
@@ -825,7 +827,7 @@ function drawPlan(doc,c,w,i,X,Y,CW,CH,op){op=op||{};if(op.ext)w=mirrorW(w);
   doc.setTextColor(0);doc.setFont("helvetica","bold");doc.setFontSize(10);
   doc.text(op.lab?pt(op.lab):doc.splitTextToSize(pt((i+1)+". "+(w.rep||defName(w,i))),CW-34)[0],X+3,Y+5.5);
   doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(90);
-  doc.text(w.typ==="pf"?"Porte-fenêtre":"Fenêtre",X+CW-3,Y+5.5,{align:"right"});
+  doc.text(w.typ==="pf"?"Porte-fenêtre":w.typ==="fen"?"Fenêtre":"Type : ?",X+CW-3,Y+5.5,{align:"right"});
   doc.setTextColor(0);
   const L=nmm(w.l),H=nmm(w.h),hasV=!!w.volet;
   const mL=11,mR=13,top=Y+9,topDim=7,botDim=8,infoH=op.noinfo?4:32;
@@ -907,7 +909,7 @@ function drawPlan(doc,c,w,i,X,Y,CW,CH,op){op=op||{};if(op.ext)w=mirrorW(w);
   parts.forEach(p=>{
     if(p.k!=="f")return;
     doc.setFont("helvetica","bold");doc.setFontSize(Math.min(11,Math.max(6,p.w*.35)));doc.setTextColor(130);
-    doc.text("F",p.x+p.w/2,iy+sh/2+1.4,{align:"center"});doc.setTextColor(0);
+    doc.text(o==="3v"&&p===parts[1]&&!w.pc?"F ?":"F",p.x+p.w/2,iy+sh/2+1.4,{align:"center"});doc.setTextColor(0);
   });
   /* partie basse */
   if(bandKind){
@@ -923,7 +925,7 @@ function drawPlan(doc,c,w,i,X,Y,CW,CH,op){op=op||{};if(op.ext)w=mirrorW(w);
       }
     }
     doc.setFont("helvetica","bold");doc.setFontSize(6.5);doc.setTextColor(bandKind==="pvc"?40:70);
-    if(bandPx>3.5)doc.text(bandKind==="pvc"?(w.typ==="pf"?"SOUBASSEMENT":"PVC PLEIN"):"FIX VITRE",ix+iw/2,by+bandPx/2+.9,{align:"center"});
+    if(bandPx>3.5)doc.text(bandKind==="pvc"?(w.typ==="pf"?"SOUBASSEMENT":"PVC PLEIN"):w.fxT==="vitre"?"FIX VITRE":"FIX : ?",ix+iw/2,by+bandPx/2+.9,{align:"center"});
     doc.setTextColor(0);
   }
   /* poignée */
@@ -976,7 +978,7 @@ function drawPlan(doc,c,w,i,X,Y,CW,CH,op){op=op||{};if(op.ext)w=mirrorW(w);
   lines.push(ouvLabel(w));
   if(o!=="fixe")lines.push("Poignée : "+poiLabel(w));
   pfLines(w).forEach(x=>lines.push(x));
-  lines.push("Vitrage : "+(w.vit==="opaque"?"opaque":"normal")+"  -  Réglet : "+(w.reglet?"oui":"non"));
+  lines.push("Vitrage : "+vitLabel(w).toLowerCase()+"  -  Réglet : "+regLabel(w).toLowerCase());
   lines.push("Volet : "+voletTxt(c,w,i));
   if(w.rem)lines.push("Remarque : "+w.rem);
   doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(30);
@@ -1025,8 +1027,8 @@ function buildPdf(c,imgs){
       wrap(w.rep||defName(w,i),"helvetica","bold",9.5,cols[1][1]-2*PAD),
       wrap((w.l||"?")+" × "+(w.h||"?"),"helvetica","normal",9.5,cols[2][1]-2*PAD),
       wrap(ouvLabel(w)+(w.ouv!=="fixe"?"\nPoignée : "+poiLabel(w):"")+pfLines(w).map(x=>"\n"+x).join(""),"helvetica","normal",9.5,cols[3][1]-2*PAD),
-      wrap(w.vit==="opaque"?"Opaque":"Normal","helvetica","normal",9.5,cols[4][1]-2*PAD),
-      wrap(w.reglet?"Oui":"Non","helvetica","normal",9.5,cols[5][1]-2*PAD),
+      wrap(vitLabel(w),"helvetica","normal",9.5,cols[4][1]-2*PAD),
+      wrap(regLabel(w),"helvetica","normal",9.5,cols[5][1]-2*PAD),
       wrap(voletTxt(c,w,i),"helvetica","normal",9.5,cols[6][1]-2*PAD)
     ];
     const rem=w.rem?wrap(w.rem,"helvetica","italic",8.5,cols[1][1]-2*PAD):[];
